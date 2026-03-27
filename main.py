@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from routes.decks import router as decks_router
+from routes.cards import router as cards_router
 import models
 from db.session import engine
 from db.base import Base
@@ -26,3 +27,4 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 app.include_router(decks_router, prefix="/decks", tags=["decks"])
+app.include_router(cards_router, prefix="/decks", tags=["cards"])

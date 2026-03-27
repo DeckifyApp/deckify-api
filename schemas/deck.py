@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from datetime import datetime
 import html
 
@@ -41,3 +41,42 @@ class DeckResponse(BaseModel):
     updated_at: datetime | None = None
 
     model_config = {"from_attributes": True}
+
+
+class DeckUpdate(BaseModel):
+    title: str | None = Field(
+        None,
+        min_length=1,
+        max_length=200,
+        description="Updated deck title",
+        examples=["Advanced Python Flashcards"],
+    )
+    description: str | None = Field(
+        None,
+        max_length=1000,
+        description="Updated deck description (set null to clear)",
+    )
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip()
+        if not v:
+            raise ValueError("Title cannot be empty or only whitespace")
+        return html.escape(v)
+
+    @field_validator("description")
+    @classmethod
+    def validate_description(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip()
+        return html.escape(v) if v else None
+
+    @model_validator(mode="after")
+    def validate_at_least_one_field(self) -> "DeckUpdate":
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided")
+        return self
