@@ -3,12 +3,61 @@ from sqlalchemy.orm import Session
 from db.session import get_db
 from schemas.card import CardCreate, CardResponse, CardUpdate
 from services import card_service
-from services.card_service import CardCreationError, CardFetchError, CardNotFoundError, CardUpdateError, DeckNotFoundError
+from services.card_service import CardCreationError, CardDeleteError, CardFetchError, CardNotFoundError, CardUpdateError, DeckNotFoundError
 import logging
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+@router.delete(
+	"/{deck_id}/cards/{card_id}",
+	status_code=status.HTTP_204_NO_CONTENT,
+	summary="Delete a card",
+	description="Delete a specific card by deck id and card id",
+	responses={
+		204: {"description": "Card deleted successfully"},
+		404: {"description": "Deck or card not found"},
+		500: {"description": "Internal server error"},
+	},
+)
+def delete_card(
+	deck_id: int,
+	card_id: int,
+	db: Session = Depends(get_db),
+) -> None:
+	try:
+		card_service.delete_card_in_deck(db, deck_id, card_id)
+		return None
+
+	except DeckNotFoundError as e:
+		logger.warning(f"Card delete failed for deck {deck_id}: {str(e)}")
+		raise HTTPException(
+			status_code=status.HTTP_404_NOT_FOUND,
+			detail=str(e),
+		)
+
+	except CardNotFoundError as e:
+		logger.warning(f"Card delete failed for deck {deck_id}, card {card_id}: {str(e)}")
+		raise HTTPException(
+			status_code=status.HTTP_404_NOT_FOUND,
+			detail=str(e),
+		)
+
+	except CardDeleteError as e:
+		logger.error(f"Card delete failed for deck {deck_id}, card {card_id}: {str(e)}")
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail=str(e),
+		)
+
+	except Exception as e:
+		logger.error(f"Unexpected error in delete_card route for deck {deck_id}, card {card_id}: {str(e)}")
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="An unexpected error occurred while deleting the card",
+		)
 
 @router.patch(
 	"/{deck_id}/cards/{card_id}",

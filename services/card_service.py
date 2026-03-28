@@ -24,12 +24,52 @@ class CardUpdateError(CardServiceError):
 	pass
 
 
+class CardDeleteError(CardServiceError):
+	pass
+
+
 class CardNotFoundError(CardServiceError):
 	pass
 
 
 class DeckNotFoundError(CardServiceError):
 	pass
+
+
+def delete_card_in_deck(db: Session, deck_id: int, card_id: int) -> None:
+	try:
+		deck = db.get(Deck, deck_id)
+		if deck is None:
+			raise DeckNotFoundError("Deck not found")
+
+		card = db.query(Card).filter(Card.id == card_id, Card.deck_id == deck_id).first()
+		if card is None:
+			raise CardNotFoundError("Card not found in deck")
+
+		db.delete(card)
+		db.flush()
+		db.commit()
+
+		logger.info(f"Deleted card: id={card_id}, deck_id={deck_id}")
+
+	except (DeckNotFoundError, CardNotFoundError):
+		db.rollback()
+		raise
+
+	except IntegrityError as e:
+		db.rollback()
+		logger.error(f"Integrity error deleting card {card_id} in deck {deck_id}: {str(e)}")
+		raise CardDeleteError("Failed to delete card: data integrity violation")
+
+	except SQLAlchemyError as e:
+		db.rollback()
+		logger.error(f"Database error deleting card {card_id} in deck {deck_id}: {str(e)}")
+		raise CardDeleteError("Failed to delete card due to database error")
+
+	except Exception as e:
+		db.rollback()
+		logger.error(f"Unexpected error deleting card {card_id} in deck {deck_id}: {str(e)}")
+		raise CardDeleteError("Failed to delete card: unexpected error")
 
 
 def update_card_in_deck(db: Session, deck_id: int, card_id: int, data: CardUpdate) -> Card:
