@@ -10,6 +10,46 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+@router.get(
+    "/{deck_id}",
+    response_model=DeckResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get deck metadata",
+    description="Retrieve metadata for a single deck by id",
+    responses={
+        200: {"description": "Deck fetched successfully"},
+        404: {"description": "Deck not found"},
+        500: {"description": "Internal server error"}
+    }
+)
+def get_deck(
+    deck_id: int,
+    db: Session = Depends(get_db)
+) -> DeckResponse:
+    try:
+        deck = deck_service.get_deck_by_id(db, deck_id)
+        return deck
+
+    except DeckNotFoundError as e:
+        logger.warning(f"Deck fetch failed for id={deck_id}: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+
+    except DeckFetchError as e:
+        logger.error(f"Deck fetch failed for id={deck_id}: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(e)
+        )
+
+    except Exception as e:
+        logger.error(f"Unexpected error in get_deck route: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected error occurred while fetching the deck"
+        )
 
 @router.delete(
     "/{deck_id}",

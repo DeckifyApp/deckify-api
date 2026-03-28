@@ -75,6 +75,27 @@ def list_decks(db: Session) -> list[Deck]:
         raise DeckFetchError("Failed to fetch decks: unexpected error")
 
 
+def get_deck_by_id(db: Session, deck_id: int) -> Deck:
+    try:
+        deck = db.get(Deck, deck_id)
+        if deck is None:
+            raise DeckNotFoundError("Deck not found")
+
+        logger.info(f"Fetched deck: id={deck_id}")
+        return deck
+
+    except DeckNotFoundError:
+        raise
+
+    except SQLAlchemyError as e:
+        logger.error(f"Database error fetching deck {deck_id}: {str(e)}")
+        raise DeckFetchError("Failed to fetch deck due to database error")
+
+    except Exception as e:
+        logger.error(f"Unexpected error fetching deck {deck_id}: {str(e)}")
+        raise DeckFetchError("Failed to fetch deck: unexpected error")
+
+
 def update_deck(db: Session, deck_id: int, data: DeckUpdate) -> Deck:
     try:
         deck = db.get(Deck, deck_id)

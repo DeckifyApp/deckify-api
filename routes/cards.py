@@ -10,6 +10,54 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+@router.get(
+	"/{deck_id}/cards/{card_id}",
+	response_model=CardResponse,
+	status_code=status.HTTP_200_OK,
+	summary="Get a card",
+	description="Retrieve a single card by deck id and card id",
+	responses={
+		200: {"description": "Card fetched successfully"},
+		404: {"description": "Deck or card not found"},
+		500: {"description": "Internal server error"},
+	},
+)
+def get_card(
+	deck_id: int,
+	card_id: int,
+	db: Session = Depends(get_db),
+) -> CardResponse:
+	try:
+		card = card_service.get_card_in_deck(db, deck_id, card_id)
+		return card
+
+	except DeckNotFoundError as e:
+		logger.warning(f"Card fetch failed for deck {deck_id}: {str(e)}")
+		raise HTTPException(
+			status_code=status.HTTP_404_NOT_FOUND,
+			detail=str(e),
+		)
+
+	except CardNotFoundError as e:
+		logger.warning(f"Card fetch failed for deck {deck_id}, card {card_id}: {str(e)}")
+		raise HTTPException(
+			status_code=status.HTTP_404_NOT_FOUND,
+			detail=str(e),
+		)
+
+	except CardFetchError as e:
+		logger.error(f"Card fetch failed for deck {deck_id}, card {card_id}: {str(e)}")
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail=str(e),
+		)
+
+	except Exception as e:
+		logger.error(f"Unexpected error in get_card route for deck {deck_id}, card {card_id}: {str(e)}")
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="An unexpected error occurred while fetching the card",
+		)
 
 @router.delete(
 	"/{deck_id}/cards/{card_id}",

@@ -36,6 +36,31 @@ class DeckNotFoundError(CardServiceError):
 	pass
 
 
+def get_card_in_deck(db: Session, deck_id: int, card_id: int) -> Card:
+	try:
+		deck = db.get(Deck, deck_id)
+		if deck is None:
+			raise DeckNotFoundError("Deck not found")
+
+		card = db.query(Card).filter(Card.id == card_id, Card.deck_id == deck_id).first()
+		if card is None:
+			raise CardNotFoundError("Card not found in deck")
+
+		logger.info(f"Fetched card: id={card_id}, deck_id={deck_id}")
+		return card
+
+	except (DeckNotFoundError, CardNotFoundError):
+		raise
+
+	except SQLAlchemyError as e:
+		logger.error(f"Database error fetching card {card_id} in deck {deck_id}: {str(e)}")
+		raise CardFetchError("Failed to fetch card due to database error")
+
+	except Exception as e:
+		logger.error(f"Unexpected error fetching card {card_id} in deck {deck_id}: {str(e)}")
+		raise CardFetchError("Failed to fetch card: unexpected error")
+
+
 def delete_card_in_deck(db: Session, deck_id: int, card_id: int) -> None:
 	try:
 		deck = db.get(Deck, deck_id)
